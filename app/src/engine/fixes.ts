@@ -22,6 +22,8 @@ export interface Fix {
   marginGain: number
   /** Customer impact parts. */
   billChange: number // share, +7 = +700%
+  /** The bill rises by more than the bill-shock line, so creating the change needs a named sign-off. */
+  billShock: boolean
   pausedShare: number // share of agent credits paused by a cap
   qualityDrop: number // quality points lost on rerouted work
   /** One number for customer impact: bill change + half the paused share + 2% per quality point. */
@@ -57,7 +59,7 @@ export function rankFixes(ds: Dataset, account: Account, base?: Overrides): Fix[
     const pausedShare = agentCredits > 0 ? after.cappedCredits / agentCredits : 0
     return {
       ...c, before, after, floor, restoresFloor: after.margin >= floor, marginGain: after.margin - before.margin,
-      billChange, pausedShare, customerImpact: Math.max(0, billChange) + pausedShare / 2 + c.qualityDrop * 0.02,
+      billChange, billShock: billChange > valueAt('policy:bill_shock', PROPOSAL_DATE), pausedShare, customerImpact: Math.max(0, billChange) + pausedShare / 2 + c.qualityDrop * 0.02,
     }
   })
   return fixes.sort((x, y) => Number(y.restoresFloor) - Number(x.restoresFloor) || x.customerImpact - y.customerImpact)

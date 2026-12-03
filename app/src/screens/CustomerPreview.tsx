@@ -2,7 +2,7 @@
 import { useMemo, useState } from 'react'
 import { Bot, Eye } from 'lucide-react'
 import { Line, LineChart, ReferenceLine, ResponsiveContainer, XAxis, YAxis } from 'recharts'
-import { AS_OF, valueAt } from '../config/config'
+import { AS_OF, planAt, valueAt } from '../config/config'
 import { DEMO_ACCOUNT } from '../data/generate'
 import { budgetLevel, cycleOf, dailyCredits, forecastCycle, quote } from '../engine/forecast'
 import { addDays } from '../engine/margin'
@@ -16,10 +16,10 @@ const SHOW_ABOVE = 5
 const short = (d: string) => fmtDate(d).replace(/ \d{4}$/, '')
 
 export default function CustomerPreview() {
-  const { ds, approved, decisions } = useStore()
+  const { ds, approved, decisions, openAction } = useStore()
   const account = ds.accounts.find((a) => a.id === DEMO_ACCOUNT)!
   const plan = account.plan
-  const allowance = 1000 // Starter: 1,000 credits a month
+  const allowance = planAt(plan, AS_OF).included ?? 0
   const cyc = cycleOf(AS_OF, account.cycleDay)
   const f = useMemo(() => forecastCycle(dailyCredits(ds, account.id, addDays(cyc.start, -40), ds.end), cyc.start, cyc.end, AS_OF), [ds, account.id, cyc.start, cyc.end])
   // The rate a customer sees: the approved one once it is decided, else today's live rate.
@@ -53,8 +53,8 @@ export default function CustomerPreview() {
               </div>
               <span className="hidden font-mono text-[11px] text-ink-2 sm:inline">app.draftly.example</span>
             </div>
-            <div className="grid grid-cols-1 md:grid-cols-[180px_1fr_250px]">
-              <nav className="hidden border-r border-line p-3 md:block">
+            <div className="grid grid-cols-1 md:grid-cols-[150px_minmax(0,1fr)_220px] lg:grid-cols-[minmax(0,1fr)_230px] xl:grid-cols-[180px_minmax(0,1fr)_250px]">
+              <nav className="hidden border-r border-line p-3 md:block lg:hidden xl:block">
                 <p className="pb-2 text-[11px] leading-[14px] font-semibold tracking-[0.5px] text-ink-2">DOCUMENTS</p>
                 {['Q4 market scan', 'Board memo draft', 'Competitor notes'].map((d, i) => (
                   <p key={d} className={cn('rounded px-2 py-1.5 text-[13px] leading-[18px]', i === 1 ? 'border border-line font-semibold' : 'text-ink-2')}>{d}</p>
@@ -65,7 +65,7 @@ export default function CustomerPreview() {
                 <p className="rounded-lg border border-line bg-subtle p-3 text-[14px] leading-5">What changed in EU battery recycling rules in 2026?</p>
                 <div className="flex-1" />
                 {popover && q.credits >= SHOW_ABOVE && (
-                  <div role="dialog" aria-label="Cost before you run" className="floating border border-line bg-white p-3 text-[13px] leading-[18px]">
+                  <div data-tour="popover" role="dialog" aria-label="Cost before you run" className="floating border border-line bg-white p-3 text-[13px] leading-[18px]">
                     <p>This will use <b>~{q.credits} credits</b> (≈ {inr(q.inr)}). You have <b>{num(left)}</b> left.</p>
                     <div className="mt-2 flex items-center gap-2">
                       <button onClick={() => { setExtra((x) => x + q.credits); setPopover(false) }} className="rounded-md bg-ink px-3 py-1 text-[12px] font-semibold text-white">Generate</button>
@@ -79,7 +79,7 @@ export default function CustomerPreview() {
                   <button onClick={() => setPopover(true)} className="flex-1 rounded-lg bg-ink py-2.5 text-[14px] font-semibold text-white">Generate long report</button>
                 </div>
               </section>
-              <aside className="flex flex-col gap-3 border-t border-line p-4 md:border-t-0">
+              <aside data-tour="forecast" className="flex min-w-0 flex-col gap-3 border-t border-line p-4 md:border-t-0">
                 <div>
                   <p className="text-[14px] leading-5 font-semibold">Credits this month</p>
                   <p className="font-mono text-[11px] text-ink-2">{short(cyc.start)} – {short(cyc.end)}</p>
@@ -134,6 +134,7 @@ export default function CustomerPreview() {
               <MonoChip>{account.name} · {plan[0].toUpperCase() + plan.slice(1)}</MonoChip>
             </div>
             <Row label="Rate shown" value={<><b>{q.credits} credits</b> <span className="text-ink-2">per long report</span></>} chip={rateApproved ? `approved · from ${fmtDate(PROPOSAL_DATE)}` : 'live rate · no change approved'} chipTone={rateApproved} />
+            {!rateApproved && <button onClick={() => openAction('research_report')} className="-mt-2 text-left text-[13px] font-semibold text-brand">Approve a new research rate to see it here →</button>}
             <Row label="Top-up price" value={<span className="font-mono text-[12px]">${valueAt('topup:usd_per_credit', quoteDate)} / credit</span>} />
             <Row label="Currency" value={<span className="font-mono text-[12px]">₹{valueAt('fx:usd_inr', quoteDate)} per $ (illustrative)</span>} />
             <div className="border-b border-line pb-3 text-[13px] leading-[18px]">
@@ -142,7 +143,7 @@ export default function CustomerPreview() {
             </div>
             <div className="flex gap-2 rounded-md border border-line bg-subtle p-3 text-[13px] leading-[18px] text-ink-2">
               <Eye size={14} className="mt-0.5 shrink-0 text-brand" />
-              <span>Customers see the cost before every costly action. Agent usage is always shown separately. Forecast: weekday pattern of the last 28 days, scaled to this cycle (error 2% on held-out days).</span>
+              <span>Customers see the cost before every costly action. Agent usage is always shown separately. Forecast: weekday pattern of the last 28 days, scaled to this cycle (about 2% error on held-out days in the project's eval).</span>
             </div>
             <div className="flex flex-wrap gap-2"><MonoChip>illustrative prices</MonoChip><MonoChip>synthetic data</MonoChip></div>
           </Card>

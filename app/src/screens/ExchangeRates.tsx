@@ -70,7 +70,7 @@ export default function ExchangeRates() {
         </>}
         right={<>
           <OutlineButton onClick={propose}>Propose rates</OutlineButton>
-          <GatedButton ok={gate.ok} reason={gate.reason} onClick={doApprove}>Approve</GatedButton>
+          <GatedButton tourId="approve" ok={gate.ok} reason={gate.reason} onClick={doApprove}>Approve</GatedButton>
         </>}
       />
       <main className="mx-auto flex max-w-[1280px] flex-col gap-6 px-6 pt-8 pb-16">
@@ -101,7 +101,7 @@ export default function ExchangeRates() {
                       const fixed = decisions.find((d) => d.id === `rate:${r.a.id}`)
                       return (
                         <RowGroup key={r.a.id}>
-                          <tr onClick={() => { setSelected(r.a.id); setOpen(isOpen ? null : r.a.id) }}
+                          <tr data-tour={`row-${r.a.id}`} onClick={() => { setSelected(r.a.id); setOpen(isOpen ? null : r.a.id) }}
                             className={cn('cursor-pointer border-t border-line first:border-t-0 hover:brightness-[0.98]', ROW_BG[st], selected === r.a.id && 'outline-2 -outline-offset-2 outline-brand')}>
                             <td className="px-4 py-3.5">
                               <span className={cn('inline-flex items-center gap-1', st !== 'ok' && 'font-semibold')}>
@@ -147,17 +147,17 @@ export default function ExchangeRates() {
           </div>
 
           <aside className="lg:col-span-4">
-            <Card className="flex flex-col gap-4 p-6">
+            <div data-tour={decided ? 'options' : undefined}><Card className="flex flex-col gap-4 p-6">
               <div className="flex flex-col gap-2 border-b border-line pb-3">
                 <div className="flex items-center justify-between gap-2"><SectionLabel>Rate proposal</SectionLabel><MonoChip>{sel.a.label}</MonoChip></div>
                 <p className="display text-[22px] leading-[28px]"><Figures text={decided ? `Approved: ${String(decided.snapshot?.label).toLowerCase()}. Margin ${pct0(Number(decided.snapshot?.margin))} from ${fmtDate(PROPOSAL_DATE)}.` : rec ? proposalHeadline(rec, selected) : review.options.length ? 'No option restores the floor while keeping quality ≥ 85.' : `${sel.a.label} clears the floor at ${pct0(review.margin)}. Nothing to change.`} /></p>
               </div>
               {review.options.length > 0 && !decided && (
-                <div role="radiogroup" aria-label="Rate options" className="flex flex-col gap-3">
+                <div data-tour="options" role="radiogroup" aria-label="Rate options" className="flex flex-col gap-3">
                   {review.options.map((o) => {
                     const on = pick[selected] === o.id
                     return (
-                      <button key={o.id} role="radio" aria-checked={on} onClick={() => setPick((p) => ({ ...p, [selected]: o.id }))}
+                      <button key={o.id} data-tour={rec?.id === o.id ? 'opt-rec' : undefined} role="radio" aria-checked={on} onClick={() => setPick((p) => ({ ...p, [selected]: o.id }))}
                         className={cn('flex flex-col gap-1 rounded-lg border p-4 text-left', on ? 'border-brand bg-subtle' : 'border-line bg-white hover:bg-subtle')}>
                         <span className="flex items-start justify-between gap-3">
                           <span className="flex flex-col items-start gap-2">
@@ -191,7 +191,7 @@ export default function ExchangeRates() {
                   ))}
                 </ul>
               </div>
-            </Card>
+            </Card></div>
           </aside>
         </div>
       </main>

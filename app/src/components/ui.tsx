@@ -31,8 +31,8 @@ export const OutlineButton = ({ onClick, children, disabled, title }: { onClick?
     {children}
   </button>
 )
-export const PrimaryButton = ({ onClick, children, disabled, title }: { onClick?: () => void; children: ReactNode; disabled?: boolean; title?: string }) => (
-  <button title={title} disabled={disabled} onClick={onClick} className="rounded-lg bg-brand px-3 py-[6px] text-[13px] leading-[18px] font-medium whitespace-nowrap text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
+export const PrimaryButton = ({ onClick, children, disabled, title, tourId }: { tourId?: string; onClick?: () => void; children: ReactNode; disabled?: boolean; title?: string }) => (
+  <button data-tour={tourId} title={title} disabled={disabled} onClick={onClick} className="rounded-lg bg-brand px-3 py-[6px] text-[13px] leading-[18px] font-medium whitespace-nowrap text-white hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-40">
     {children}
   </button>
 )
@@ -46,7 +46,7 @@ const NAV: [Screen, string][] = [
 
 /** Top app shell (sibling of Upstream's): logo, tabs, mono context chip. */
 export function TopNav({ chip = 'DRAFTLY · SYNTHETIC · ILLUSTRATIVE PRICES' }: { chip?: string }) {
-  const { screen, go } = useStore()
+  const { screen, go, startTour } = useStore()
   const active = screen === 'scenarios' ? 'rollout' : screen
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-white">
@@ -64,7 +64,10 @@ export function TopNav({ chip = 'DRAFTLY · SYNTHETIC · ILLUSTRATIVE PRICES' }:
             ))}
           </nav>
         </div>
-        {chip && <MonoChip className="hidden lg:inline-flex">{chip}</MonoChip>}
+        <div className="flex shrink-0 items-center gap-3">
+          {chip && <MonoChip className="hidden xl:inline-flex">{chip}</MonoChip>}
+          {screen !== 'welcome' && <OutlineButton onClick={startTour}><span className="sm:hidden" aria-label="Show me around">?</span><span className="hidden sm:inline">Show me around</span></OutlineButton>}
+        </div>
       </div>
     </header>
   )
@@ -126,11 +129,11 @@ export const Pill = ({ tone, children, dot = true }: { tone: Tone; children: Rea
 )
 
 /** Segmented control (plan tiers, rollout options). */
-export function Segmented<T extends string | number>({ value, options, onChange, label }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string }) {
+export function Segmented<T extends string | number>({ value, options, onChange, label, tourId }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; label: string; tourId?: string }) {
   return (
     <div role="tablist" aria-label={label} className="inline-flex flex-wrap items-center gap-1 rounded-md border border-line bg-subtle p-1">
       {options.map((o) => (
-        <button key={String(o.value)} role="tab" aria-selected={o.value === value} onClick={() => onChange(o.value)}
+        <button key={String(o.value)} data-tour={tourId && `${tourId}-${o.value}`} role="tab" aria-selected={o.value === value} onClick={() => onChange(o.value)}
           className={cn('rounded px-3 py-1 text-[12px] leading-4 font-semibold tracking-[0.2px] whitespace-nowrap', o.value === value ? 'border border-line bg-white text-brand' : 'border border-transparent text-ink-2 hover:text-ink')}>
           {o.label}
         </button>
@@ -150,9 +153,9 @@ export const ContextBar = ({ left, right }: { left: ReactNode; right: ReactNode 
 )
 
 /** A disabled primary action shows why in a tooltip (UX principle 4). */
-export const GatedButton = ({ ok, reason, onClick, children }: { ok: boolean; reason: string; onClick: () => void; children: ReactNode }) => (
+export const GatedButton = ({ ok, reason, onClick, children, tourId }: { ok: boolean; reason: string; tourId?: string; onClick: () => void; children: ReactNode }) => (
   <span className="group relative inline-flex">
-    <PrimaryButton disabled={!ok} onClick={onClick} title={ok ? undefined : reason}>{children}</PrimaryButton>
+    <PrimaryButton tourId={tourId} disabled={!ok} onClick={onClick} title={ok ? undefined : reason}>{children}</PrimaryButton>
     {!ok && <span role="tooltip" className="pointer-events-none absolute top-full right-0 z-30 mt-2 hidden rounded bg-ink px-2 py-1 text-[11px] leading-[14px] font-semibold whitespace-nowrap text-white group-hover:block">{reason}</span>}
   </span>
 )

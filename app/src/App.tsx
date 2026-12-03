@@ -1,3 +1,4 @@
+import { Tour } from './components/Tour'
 import { AwaitingDesign, TopNav } from './components/ui'
 import { useStore, type Screen } from './state/store'
 import ExchangeRates from './screens/ExchangeRates'
@@ -17,7 +18,11 @@ const NAMES: Record<Screen, string> = {
 }
 
 export default function App() {
-  const { screen } = useStore()
+  const { screen, run } = useStore()
+  return <><Screens key={run} screen={screen} /><Tour /></>
+}
+
+function Screens({ screen }: { screen: Screen }) {
   if (screen === 'welcome') return <><TopNav /><Welcome /></>
   if (screen === 'rates') return <><TopNav /><ExchangeRates /></>
   if (screen === 'radar') return <><TopNav /><MarginRadar /></>

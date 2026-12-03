@@ -20,7 +20,11 @@ export default function RolloutDesk() {
   const shipped = decisions.find((d) => d.id === 'plan:pro')
   const econ = useMemo(() => currentEcon(ds), [ds])
   const change = newProChange()
-  const [o, setO] = useState<RolloutOptions>({ noticeDays: 3, grandfatherMonths: 0, phaseSteps: 1, capPct: null })
+  const [o, setO] = useState<RolloutOptions>(() => {
+    // A shipped change keeps showing the rollout it was decided on.
+    const s = shipped?.snapshot
+    return s ? { noticeDays: Number(s.noticeDays), grandfatherMonths: Number(s.grandfatherMonths), phaseSteps: Number(s.phaseSteps), capPct: s.capPct === 'none' ? null : Number(s.capPct) } : { noticeDays: 3, grandfatherMonths: 0, phaseSteps: 1, capPct: null }
+  })
   const impact = useMemo(() => previewImpact(econ, change, o), [econ, o])
   const draft = useMemo(() => commsWriter.draft(change, impact, o, approved), [impact, o, approved])
   const checks = clarityChecks(draft)
@@ -39,14 +43,14 @@ export default function RolloutDesk() {
   const segCount = { shocked: impact.shocked.length || impact.bigIncrease.length, pay_more: impact.payMore - (impact.shocked.length || impact.bigIncrease.length), pay_less_or_same: impact.payLess + impact.same }
   const key = tab === 'email' ? `email:${seg}` : tab
   const text = edits[key] ?? (tab === 'email' ? `${draft.email[seg].subject}\n\n${draft.email[seg].body}` : tab === 'inapp' ? draft.inApp : tab === 'changelog' ? draft.changelog : draft.faq.map((f) => `${f.q}\n${f.a}`).join('\n\n'))
-  const set = <K extends keyof RolloutOptions>(k: K, v: RolloutOptions[K]) => setO((x) => ({ ...x, [k]: v }))
+  const set = <K extends keyof RolloutOptions>(k: K, v: RolloutOptions[K]) => { setSignOff(false); setO((x) => ({ ...x, [k]: v })) }
 
   const ship = () => {
     approve({
       id: 'plan:pro', what: `New Pro plan, ${o.grandfatherMonths ? `grandfathered ${o.grandfatherMonths} months` : 'no grandfathering'}${o.capPct !== null ? `, ${pct0(o.capPct)} cap per bill` : ''}`,
       who: trust.score < 80 ? `${SIGNER} (signed off below threshold)` : SIGNER,
       overrides: { 'plan:pro': [{ effectiveFrom: effectiveDate(o), value: NEW_PRO }] },
-      snapshot: { trust: trust.score, shocked: impact.shocked.length, marginFinal: impact.marginFinal },
+      snapshot: { noticeDays: o.noticeDays, grandfatherMonths: o.grandfatherMonths, phaseSteps: o.phaseSteps, capPct: o.capPct ?? 'none', trust: trust.score, shocked: impact.shocked.length, marginFinal: impact.marginFinal },
     })
   }
 
@@ -56,7 +60,7 @@ export default function RolloutDesk() {
         left={<><OutlineButton onClick={() => go('radar')}><span className="inline-flex items-center gap-1"><ArrowLeft size={14} /> Changes</span></OutlineButton><MonoChip>RC-204</MonoChip></>}
         right={<>
           <OutlineButton onClick={() => log('Draft saved: New Pro plan rollout')}>Save draft</OutlineButton>
-          {shipped ? <Pill tone="brand"><Check size={12} /> Shipped {shipped.at}</Pill> : <GatedButton ok={gate.ok} reason={gate.reason} onClick={ship}>Ship change</GatedButton>}
+          {shipped ? <Pill tone="brand"><Check size={12} /> Shipped {shipped.at}</Pill> : <GatedButton tourId="ship" ok={gate.ok} reason={gate.reason} onClick={ship}>Ship change</GatedButton>}
         </>}
       />
       <main className="mx-auto flex max-w-[1280px] flex-col gap-6 px-6 pt-6 pb-16">
@@ -76,24 +80,24 @@ export default function RolloutDesk() {
         <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           <Tile value={impact.rows.length} label="Pro accounts" sub="active subscribers" />
           <Tile value={impact.payMore} label="Pay more" sub={`${impact.payLess + impact.same} pay less or the same`} />
-          <Tile value={impact.shocked.length} label="Bill-shocked (> 20% jump)" sub={impact.shocked.length ? 'Apply rollout caps below' : `${impact.bigIncrease.length} end > 20% higher, in steps`} tone={impact.shocked.length ? 'red' : 'ok'} />
+          <Tile tourId="shock" value={impact.shocked.length} label="Bill-shocked (> 20% jump)" sub={impact.shocked.length ? 'Apply rollout caps below' : `${impact.bigIncrease.length} end > 20% higher, in steps`} tone={impact.shocked.length ? 'red' : 'ok'} />
           <Tile value={`${pct0(impact.marginBefore)} → ${pct0(impact.marginFinal)}`} label="Plan margin" sub={`first bill ${pct0(impact.marginFirst)} · then steady state`} tone="brand" />
         </div>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <div className="flex min-w-0 flex-col gap-6 lg:col-span-8">
-            <Card className="p-6">
+            <div data-tour="rollout-options"><Card className="p-6">
               <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line pb-4">
                 <h2 className="text-[16px] leading-[22px] font-semibold">Rollout options</h2>
                 <span className="font-mono text-[11px] text-ink-2">Protect against bill shock</span>
               </div>
               <div className={cn('mt-4 grid grid-cols-1 gap-4 sm:grid-cols-3', shipped && 'pointer-events-none opacity-60')} aria-disabled={!!shipped}>
-                <Opt label="Grandfather"><Segmented label="Grandfather" value={o.grandfatherMonths} onChange={(v) => set('grandfatherMonths', v)} options={[0, 1, 3, 6].map((v) => ({ value: v, label: v === 6 ? '6 mo' : v ? String(v) : 'None' }))} /></Opt>
+                <Opt label="Grandfather"><Segmented tourId="gf" label="Grandfather" value={o.grandfatherMonths} onChange={(v) => set('grandfatherMonths', v)} options={[0, 1, 3, 6].map((v) => ({ value: v, label: v === 6 ? '6 mo' : v ? String(v) : 'None' }))} /></Opt>
                 <Opt label="Phase in"><Segmented label="Phase in" value={o.phaseSteps} onChange={(v) => set('phaseSteps', v)} options={[1, 2, 3].map((v) => ({ value: v, label: v === 3 ? '3 bills' : String(v) }))} /></Opt>
-                <Opt label="Cap per bill"><Segmented label="Cap per bill" value={o.capPct ?? -1} onChange={(v) => set('capPct', v < 0 ? null : v)} options={[-1, 0.1, 0.15, 0.2].map((v) => ({ value: v, label: v < 0 ? 'None' : pct0(v) }))} /></Opt>
+                <Opt label="Cap per bill"><Segmented tourId="cap" label="Cap per bill" value={o.capPct ?? -1} onChange={(v) => set('capPct', v < 0 ? null : v)} options={[-1, 0.1, 0.15, 0.2].map((v) => ({ value: v, label: v < 0 ? 'None' : pct0(v) }))} /></Opt>
               </div>
               <p className="mt-4 text-[13px] leading-[19px] text-ink-2"><Figures text={narrator.rollout(impact, o, trust.score)} /></p>
-            </Card>
+            </Card></div>
 
             <Card className="overflow-hidden">
               <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
@@ -129,7 +133,7 @@ export default function RolloutDesk() {
               </div>
             </Card>
 
-            <Card className="p-6">
+            <div data-tour="trust"><Card className="p-6">
               <div className="flex flex-col gap-6 sm:flex-row sm:items-center">
                 <TrustRing score={trust.score} />
                 <div className="flex-1">
@@ -148,7 +152,7 @@ export default function RolloutDesk() {
                 </ul>
               </details>
               <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3">
-                <p className="text-[13px] leading-[18px] text-ink-2">Threshold {valueAt('policy:trust_threshold', AS_OF)}. Below it, shipping needs a named sign-off.</p>
+                <p className="text-[13px] leading-[18px] text-ink-2">Threshold {valueAt('policy:trust_threshold', AS_OF)}. Below it, shipping needs a named sign-off. The score uses the drafted message, so clear copy earns its points even before the rollout is fixed.</p>
                 <MonoChip>notice {Math.round(trust.parts.notice)} + shock {Math.round(trust.parts.shock)} + size {Math.round(trust.parts.size)} + clarity {Math.round(trust.parts.clarity)}</MonoChip>
               </div>
               {trust.score < 80 && !shipped && (
@@ -157,7 +161,7 @@ export default function RolloutDesk() {
                   I, {SIGNER}, sign off on shipping with trust score {trust.score} and {impact.shocked.length} bill-shocked accounts.
                 </label>
               )}
-            </Card>
+            </Card></div>
           </div>
 
           <aside className="lg:col-span-4">
@@ -195,9 +199,9 @@ export default function RolloutDesk() {
   )
 }
 
-function Tile({ value, label, sub, tone }: { value: React.ReactNode; label: string; sub: string; tone?: 'red' | 'ok' | 'brand' }) {
+function Tile({ value, label, sub, tone, tourId }: { tourId?: string; value: React.ReactNode; label: string; sub: string; tone?: 'red' | 'ok' | 'brand' }) {
   return (
-    <div className={cn('rounded-xl border p-4', tone === 'red' ? 'border-red-200 bg-red-50' : 'border-line bg-white')}>
+    <div data-tour={tourId} className={cn('rounded-xl border p-4', tone === 'red' ? 'border-red-200 bg-red-50' : 'border-line bg-white')}>
       <p className={cn('text-[12px] leading-4 font-semibold', tone === 'red' ? 'text-red-800' : 'text-ink-2')}>{label}</p>
       <p className={cn('display mt-2 text-[28px] leading-[34px]', tone === 'red' ? 'text-red-800' : tone ? 'text-brand' : 'text-ink')}>{value}</p>
       <p className={cn('mt-1 text-[12px] leading-4', tone === 'red' ? 'text-red-800' : 'text-ink-2')}>{sub}</p>

@@ -58,7 +58,7 @@ export default function MarginRadar() {
         <StatTile warn={below.length > 0} value={below.length} label={<>Actions below the floor<br /><span className="text-[12px]">{below.map((b) => b.label.replace(' (agent)', '')).join(', ') || 'none'}</span></>} />
       </div>
 
-      <Card className="p-6">
+      <div data-tour="subsidy"><Card className="p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <p className="display text-[22px] leading-[28px]"><Figures text={`${pct0(s.x)} of accounts use ${pct0(s.y)} of inference; ${pct0(s.z)} of accounts subsidise them.`} /></p>
           <MonoChip>{ds.accounts.length} accounts · last 30d</MonoChip>
@@ -73,7 +73,7 @@ export default function MarginRadar() {
           <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-track ring-1 ring-line" />In between · {ds.accounts.length - s.subsidised.length - s.subsidisers.length}</span>
           <span className="inline-flex items-center gap-1.5"><span className="size-2 rounded-full bg-brand" />Subsidisers (margin ≥ {pct0(valueAt('policy:subsidiser_margin', AS_OF))}) · {s.subsidisers.length}</span>
         </div>
-      </Card>
+      </Card></div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
         <div className="flex min-w-0 flex-col gap-6 lg:col-span-8">
@@ -138,7 +138,7 @@ export default function MarginRadar() {
               const e = econ.find((x) => String(x.account.id) === a.id)!
               const isOpen = open === a.id
               return (
-                <div key={a.id} className="border-t border-line">
+                <div key={a.id} data-tour={a.id === String(HERO_ACCOUNT) ? 'hero' : undefined} className="border-t border-line">
                   <button onClick={() => setOpen(isOpen ? null : a.id)} className={cn('flex w-full items-center gap-3 px-4 py-3 text-left text-[13px] leading-[18px]', isOpen ? 'bg-red-50' : 'hover:bg-subtle')}>
                     <AlertCircle size={16} className="shrink-0 text-red-600" />
                     <span className={cn('min-w-0 flex-1', isOpen ? 'font-semibold text-red-800' : 'text-ink')}>
@@ -147,7 +147,7 @@ export default function MarginRadar() {
                     <MonoChip>margin {pct0(e.margin)}</MonoChip>
                     {isOpen ? <ChevronDown size={16} className="text-ink-3" /> : <ChevronRight size={16} className="text-ink-3" />}
                   </button>
-                  {isOpen && <Fixes e={e} base={approved} decided={decisions.find((d) => d.id === `acct:${e.account.id}`)?.what} onCreate={(f) => approve({ id: `acct:${e.account.id}`, what: `${e.account.name}: ${f.label.toLowerCase()}`, who: APPROVER, accounts: { [e.account.id]: f.change }, snapshot: { margin: f.after.margin, bill: f.after.revenue } })} />}
+                  {isOpen && <Fixes e={e} base={approved} decided={decisions.find((d) => d.id === `acct:${e.account.id}`)?.what} onCreate={(f, signed) => approve({ id: `acct:${e.account.id}`, what: `${e.account.name}: ${f.label.toLowerCase()}`, who: signed ? `${APPROVER} (signed off on bill shock)` : APPROVER, accounts: { [e.account.id]: f.change }, snapshot: { margin: f.after.margin, bill: f.after.revenue } })} />}
                 </div>
               )
             })}
@@ -194,9 +194,10 @@ function ChartTip({ s }: { s: Slice }) {
 }
 
 /** Ranked fixes for one account: floor-restoring first, then least customer impact. */
-function Fixes({ e, base, decided, onCreate }: { e: AccountEcon; base: Parameters<typeof rankFixes>[2]; decided?: string; onCreate: (f: Fix) => void }) {
+function Fixes({ e, base, decided, onCreate }: { e: AccountEcon; base: Parameters<typeof rankFixes>[2]; decided?: string; onCreate: (f: Fix, signed: boolean) => void }) {
   const { ds } = useStore()
   const fixes = useMemo(() => rankFixes(ds, e.account, base), [ds, e.account, base])
+  const [signed, setSigned] = useState(false)
   const chosen = decided ? fixes.find((f) => decided.endsWith(f.label.toLowerCase())) : undefined
   return (
     <div className="border-t border-line bg-white px-4 pt-3 pb-4">
@@ -210,7 +211,7 @@ function Fixes({ e, base, decided, onCreate }: { e: AccountEcon; base: Parameter
           return (
             <li key={f.id} className={cn('flex flex-wrap items-center gap-3 rounded-lg border p-3', i === 0 ? 'border-brand' : 'border-line')}>
               <div className="min-w-0 flex-1">
-                <p className="flex flex-wrap items-center gap-2 text-[13px] leading-[18px] font-semibold">{f.label}{i === 0 && <Pill tone="brand" dot={false}>Recommended</Pill>}</p>
+                <p className="flex flex-wrap items-center gap-2 text-[13px] leading-[18px] font-semibold">{f.label}{i === 0 && <Pill tone="brand" dot={false}>Recommended</Pill>}{f.billShock && <Pill tone="red">Bill shock</Pill>}</p>
                 <p className="text-[12px] leading-4 text-ink-2">
                   margin <b className={f.restoresFloor ? 'text-brand' : 'text-red-800'}>{pct0(f.after.margin)}</b> · bill {usd(f.before.revenue)} → {usd(f.after.revenue)}
                   {f.pausedShare > 0 && ` · ${pct0(f.pausedShare)} of agent runs paused`}
@@ -221,11 +222,17 @@ function Fixes({ e, base, decided, onCreate }: { e: AccountEcon; base: Parameter
               <MonoChip className={f.restoresFloor ? 'bg-ok-bg text-ok-ink' : 'bg-red-50 text-red-800'}>F {pct0(progress)}</MonoChip>
               <MonoChip>C {f.billChange > 0 ? '+' : ''}{pct0(f.billChange)}</MonoChip>
               {chosen === f ? <Pill tone="brand"><Check size={12} /> Change created</Pill>
-                : <OutlineButton disabled={!!decided} onClick={() => onCreate(f)} title={decided ? 'A change is already created for this account' : undefined}>Create change</OutlineButton>}
+                : <OutlineButton disabled={!!decided || (f.billShock && !signed)} onClick={() => onCreate(f, f.billShock)} title={decided ? 'A change is already created for this account' : f.billShock && !signed ? 'Bill shock: sign off below first' : undefined}>Create change</OutlineButton>}
             </li>
           )
         })}
       </ol>
+      {!decided && fixes.some((f) => f.billShock) && (
+        <label className="mt-3 flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-[13px] leading-[18px] text-red-800">
+          <input type="checkbox" className="mt-0.5" checked={signed} onChange={(ev) => setSigned(ev.target.checked)} />
+          I, {APPROVER}, sign off on a fix that raises this bill by more than {pct0(valueAt('policy:bill_shock', AS_OF))}. Customer Success talks to the customer first.
+        </label>
+      )}
       {chosen && (
         <div className="mt-3 rounded-lg border border-line bg-subtle p-3">
           <p className="text-[11px] leading-[14px] font-semibold tracking-[0.3px] text-ink-2 uppercase">Drafted for Customer Success · review before sending</p>

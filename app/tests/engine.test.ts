@@ -88,6 +88,8 @@ describe('fix ranking (PRD flow 2)', () => {
   it('ranks floor-restoring fixes first, then by customer impact: Team + agent cap wins', () => {
     const fx = rankFixes(ds, hero)
     expect(fx[0].id).toBe('team_cap')
+    expect(fx[0].billShock).toBe(true) // +819%: needs a named sign-off
+    expect(fx.find((f) => f.id === 'cap_agents')!.billShock).toBe(false)
     const firstMiss = fx.findIndex((f) => !f.restoresFloor)
     expect(fx.slice(firstMiss).every((f) => !f.restoresFloor)).toBe(true)
     for (let i = 1; i < firstMiss; i++) expect(fx[i].customerImpact).toBeGreaterThanOrEqual(fx[i - 1].customerImpact)

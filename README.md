@@ -23,23 +23,31 @@ Public evidence (desk research, from the [PRD](PRD.md#1-why-v1-wasnt-good-enough
 
 ## 2. Demo
 
-![CreditDesk demo](docs/demo.gif)
-
-*(GIF to be recorded.)*
+Open the app and click **Start the 2-minute guided demo**. A spotlight walks through 11 steps on four screens and clicks the real controls with you. **Show me around** in the top bar restarts it. Decisions are saved in your browser; **Reset demo** on the Welcome page clears them.
 
 Screens, built from the Figma section "CreditDesk" in the Upstream design file (Instrument Serif / Inter / JetBrains Mono, teal #005C55):
-0. **Welcome**: three steps, then "Open the exchange-rate table".
+0. **Welcome**: the idea, the worked example, then the guided demo or "Explore on my own". (Redesigned after the Figma frame.)
 1. **Exchange rates** (hero): action × model → credits, cost per call and margin %, a margin floor per plan, and red / amber rows. A margin meter has a dashed floor line. **Propose rates** shows the trade-off between a rate change and routing to a cheaper model, each with a quality score. **Approve** stays disabled until a human picks an option.
-2. **Margin radar**: stat tiles and the subsidy map ("8% of accounts use 61% of inference; 34% subsidise them"). Margin charts by action, model, plan and account. Floor alerts with ranked fixes, scored on both margin and customer impact; each fix creates a change and drafts the Customer Success message.
+2. **Margin radar**: stat tiles and the subsidy map ("8% of accounts use 61% of inference; 34% subsidise them"). Margin charts by action, model, plan and account. Floor alerts with ranked fixes, scored on both margin and customer impact; fixes that raise a bill by more than 20% are marked as bill shock and need a named sign-off; each fix creates a change and drafts the Customer Success message.
 3. **Rollout desk**: the impact preview (who pays more, the bill-shock list, plan margin) and rollout options (grandfather, phase in, cap per bill). Comms drafts per segment, and a trust score. Shipping below the threshold needs a named sign-off.
 4. **Scenario compare** (tab of the rollout desk): per seat vs seat + credits + overage vs pure usage vs tiers, all on the same 300 customers, with winners and losers by segment.
 5. **Customer preview**: the embeddable widget inside a mock Draftly app. "~16 credits (≈ ₹55) · 847 left", the month-end forecast, budget caps with alerts at 50 / 80 / 100%, and background agents shown separately.
 
 **Demo story (PRD §8, every number computed):**
 1. The research action moves to a model that spends ~40% more tokens, after an earlier price rise on the large model. Research margin falls **63% → 40%**. CreditDesk offers three options: raise **12 → 18** credits; route short queries to the medium model (only 50%, which misses the floor); or route **and** raise **12 → 16** (62%, quality 92). The PM approves the third.
-2. **Account #117**: a $200 plan with **$1,380** of inference, **70%** of it from agents. The top-ranked fix is to **move to Team (5 seats) with an agent cap**: margin 75%, and Customer Success gets a drafted message.
-3. **New Pro plan** ($50 → $60, 2,500 → 2,000 credits): **22** accounts are bill-shocked if it ships as is (trust score 23). With 3 months of grandfathering and a 15% cap per bill: **0** shocked, everyone gets ≥ 30 days notice, trust score **88**. Ship.
+2. **Account #117**: a $200 plan with **$1,380** of inference, **70%** of it from agents. The top-ranked fix is to **move to Team (5 seats) with an agent cap**: margin 75%. It is also a bill shock ($200 → $1,838), so it needs a named sign-off, and Customer Success gets a drafted message.
+3. **New Pro plan** ($50 → $60, 2,500 → 2,000 credits): **22** accounts are bill-shocked if it ships as is (trust score 23, with the drafted comms; 6 with generic copy, as in the eval baseline). With 3 months of grandfathering and a 15% cap per bill: **0** shocked, everyone gets ≥ 30 days notice, trust score **88**. Ship.
 4. **The customer** starts a long report and sees "**~16 credits (≈ ₹55) · 847 left · forecast 1,022 of 1,000**", then sets a cap.
+
+**PRD targets vs computed results.** The PRD's flow numbers were targets. The app shows what its engine computes:
+
+| Figure | PRD | App |
+|---|---|---|
+| Research margin | 64% → 41% | 63% → 40% |
+| Rate-only fix | 12 → 16 | 12 → 18 |
+| Account #117 inference | $1,400 | $1,380 |
+| Staged Pro rollout, trust score | 86 | 88 |
+| Credits left / forecast | 840 / 1,020 | 847 / 1,022 |
 
 ## 3. How it works
 
@@ -102,7 +110,7 @@ cd app && npm run eval
 |---|---|---|
 | 1. Heavy agent users profitable with caps + overage | 24 / 24 loss-making accounts become profitable (−67% → 73%) | flat +30% on Max: 7 / 24 profitable |
 | 2. Routing keeps margin without a price rise | Auto-draft 57% → **89%** at the same 8 credits, quality 92 → 86 | rate-only: 8 → 10 credits (+25%) |
-| 3. Naive price rise vs staged rollout | **0** bill-shocked, 100% ≥ 30 days notice, trust 88 | **22** bill-shocked, 0% notice, trust 6 |
+| 3. Naive price rise vs staged rollout | **0** bill-shocked, 100% ≥ 30 days notice, trust 88 | **22** bill-shocked, 0% notice, trust 6 (generic copy) |
 | 4. Forecast error on held-out days (target < 10%) | WAPE **2.0%** · median per account 3.8% | straight-line run-rate: 3.5% · 5.7% |
 
 Case 3's staged rollout ends at the same plan margin (86%) as the naive one. It gives up about $5,200 of revenue over 12 months in exchange for zero bill shock.
