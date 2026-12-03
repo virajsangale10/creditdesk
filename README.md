@@ -2,6 +2,10 @@
 
 > **The central bank for your AI credits.**
 
+### ▶ [Open the live prototype](https://virajsangale10.github.io/creditdesk/)
+
+**https://virajsangale10.github.io/creditdesk/** · works on phone and desktop, no sign-up. Click **Start the 2-minute guided demo**.
+
 CreditDesk sets what each AI action costs in credits, protects a margin floor when model costs or token use change, and shows customers what they'll pay **before they click**, so a repricing never turns into a backlash.
 
 It is the **decision and trust layer above billing**. Stripe, Chargebee, Orb, Lago or Metronome still meter and invoice. CreditDesk decides what the exchange rate should be, who a change hurts, and how to roll it out, then hands the approved change to billing.
@@ -86,7 +90,7 @@ daily usage events ──► engine (pure TS, in the browser) ──► structur
 - *CommsWriter*: "Write the changelog, an email per segment, an in-app notice and an FAQ. Use only the figures provided. Sentences ≤ 20 words; no jargon (tokens, inference, margin); explain what a credit buys; name the date; say what they'll pay and how to cap it." The clarity checks then score the copy, and a human edits and sends it.
 - *Narrator*: "Explain in one paragraph why this margin moved, using only these dated config changes and computed numbers."
 
-No backend. Stack: React 19 + TypeScript + Vite + Tailwind v4, hand-written shadcn-style components ([`ui.tsx`](app/src/components/ui.tsx)), lucide-react, Recharts and hash routing. Deployed with Netlify ([`netlify.toml`](netlify.toml), base `app`).
+No backend. Stack: React 19 + TypeScript + Vite + Tailwind v4, hand-written shadcn-style components ([`ui.tsx`](app/src/components/ui.tsx)), lucide-react, Recharts and hash routing. Deployed to GitHub Pages on every push to `main` ([`.github/workflows/pages.yml`](.github/workflows/pages.yml)); Netlify also works ([`netlify.toml`](netlify.toml), base `app`).
 
 ## 4. Key decisions
 

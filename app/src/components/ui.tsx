@@ -50,13 +50,13 @@ export function TopNav({ chip = 'DRAFTLY · SYNTHETIC · ILLUSTRATIVE PRICES' }:
   const active = screen === 'scenarios' ? 'rollout' : screen
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-white">
-      <div className="mx-auto flex h-14 max-w-[1280px] items-center justify-between gap-4 px-6">
-        <div className="flex min-w-0 items-center gap-6">
-          <button onClick={() => go('welcome')} className="flex shrink-0 items-center gap-2">
+      <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-x-4 px-4 py-2 md:h-14 md:flex-nowrap md:px-6 md:py-0">
+        <div className="contents md:flex md:min-w-0 md:items-center md:gap-6">
+          <button onClick={() => go('welcome')} className="flex h-10 shrink-0 items-center gap-2 md:h-auto">
             <span className="grid size-6 place-items-center rounded-lg bg-brand text-white"><Landmark size={13} /></span>
             <span className="text-[13px] leading-[18px] font-semibold">CreditDesk</span>
           </button>
-          <nav className="flex items-center gap-1 overflow-x-auto">
+          <nav className="order-last -mx-4 flex w-[calc(100%+2rem)] items-center gap-1 overflow-x-auto px-4 pt-1 md:order-none md:mx-0 md:w-auto md:px-0 md:pt-0">
             {NAV.map(([s, label]) => (
               <button key={s} onClick={() => go(s)} className={cn('rounded-lg px-3 pt-2.5 pb-2 text-[13px] leading-[18px] font-medium whitespace-nowrap', active === s ? 'bg-chip text-ink' : 'text-ink-2 hover:text-ink')}>
                 {label}
@@ -144,7 +144,7 @@ export function Segmented<T extends string | number>({ value, options, onChange,
 
 /** Contextual bar for detail pages: back + mono chip on the left, actions on the right. */
 export const ContextBar = ({ left, right }: { left: ReactNode; right: ReactNode }) => (
-  <div className="sticky top-14 z-10 border-b border-line bg-white">
+  <div className="z-10 md:sticky md:top-14 border-b border-line bg-white">
     <div className="mx-auto flex max-w-[1280px] flex-wrap items-center justify-between gap-3 px-6 py-3">
       <div className="flex min-w-0 flex-wrap items-center gap-3">{left}</div>
       <div className="flex items-center gap-3">{right}</div>
