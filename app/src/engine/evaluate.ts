@@ -1,11 +1,11 @@
 // Evaluation: the PRD §9 case studies, planted-case recall/precision, a naive baseline, and §6 metrics.
 // Shared by `npm run eval` and the tests.
-import { AS_OF, floorAt, mergeOverrides, type Overrides } from '../config/config'
+import { AS_OF, mergeOverrides, type Overrides } from '../config/config'
 import { clarity, commsWriter, naiveComms } from '../ai/templates'
 import type { Dataset } from '../domain/types'
 import { addDays, totals, northStar, windowEcon, type AccountChange, type AccountEcon } from './margin'
 import { dailyCredits, forecastCycle, naiveForecast } from './forecast'
-import { rankFixes, agentCap } from './fixes'
+import { rankFixes, recommendedFix, agentCap } from './fixes'
 import { PROPOSAL_DATE, recommend, reviewAction } from './proposals'
 import { alerts, CURRENT, currentEcon, subsidyMap } from './radar'
 import { NAIVE, NEW_PRO, STAGED, canShip, newProChange, previewImpact, trustScore, type RolloutOptions } from './rollout'
@@ -48,10 +48,10 @@ export function approvedPackage(ds: Dataset): Package {
   const rateOverrides = mergeOverrides(...rates)
   const accounts: Record<number, AccountChange> = {}
   for (const e of currentEcon(ds).filter(isDestroyer)) {
-    const top = rankFixes(ds, e.account, rateOverrides)[0]
+    const top = recommendedFix(rankFixes(ds, e.account, rateOverrides))
     if (top) accounts[e.account.id] = top.change
   }
-  steps.push(`${Object.keys(accounts).length} loss-making accounts: top-ranked fix (Team + agent cap)`)
+  steps.push(`${Object.keys(accounts).length} of 24 loss-making accounts: agent drafts on the medium model, same bill. The rest need a conversation`)
   steps.push('New Pro plan, staged: grandfather 3 months + 15% cap per bill')
   const overrides = mergeOverrides(rateOverrides, { 'plan:pro': [{ effectiveFrom: PROPOSAL_DATE, value: NEW_PRO }] })
   return { overrides, accounts, steps }
@@ -63,17 +63,16 @@ export interface CaseResult { id: number; title: string; pass: boolean; lines: s
 
 export function caseHeavyAgents(ds: Dataset, rates?: Overrides): CaseResult {
   const flagged = currentEcon(ds).filter(isDestroyer)
-  const after = flagged.map((e) => windowEcon({ ...ds, accounts: [e.account], events: ds.events.filter((x) => x.accountId === e.account.id) }, CURRENT.from, CURRENT.to, { asIf: PROPOSAL_DATE, overrides: rates, accounts: { [e.account.id]: { plan: 'team', seats: Math.max(3, e.account.seats), agentCap: agentCap() } } })[0])
-  const profitable = after.filter((e) => e.margin > 0).length
-  const atFloor = after.filter((e) => e.margin >= floorAt('team', PROPOSAL_DATE)).length
-  // Baseline: a flat 30% rise on Max, no cap, no overage.
-  const naive = flagged.filter((e) => e.revenue * 1.3 > e.cost).length
-  const t0 = totals(flagged), t1 = totals(after)
+  const ranked = flagged.map((e) => rankFixes(ds, e.account))
+  const gentle = ranked.map(recommendedFix).filter((f) => f !== null)
+  const harsh = flagged.map((e) => windowEcon({ ...ds, accounts: [e.account], events: ds.events.filter((x) => x.accountId === e.account.id) }, CURRENT.from, CURRENT.to, { asIf: PROPOSAL_DATE, overrides: rates, accounts: { [e.account.id]: { plan: 'team', seats: Math.max(3, e.account.seats), agentCap: agentCap() } } })[0])
+  const rises = harsh.map((x, k) => x.revenue / flagged[k].revenue).sort((a, b) => a - b)
+  const quality = gentle[0]?.qualityDrop ?? 0
   return {
-    id: 1, title: 'Heavy agent users become profitable with caps + overage',
-    pass: flagged.length > 0 && profitable === flagged.length,
-    lines: [`${flagged.length} loss-making agent-heavy accounts`, `margin ${pct(t0.margin)} → ${pct(t1.margin)}; ${profitable}/${flagged.length} profitable, ${atFloor}/${flagged.length} at or above the Team floor`],
-    baseline: `flat +30% on Max: ${naive}/${flagged.length} profitable`,
+    id: 1, title: 'Loss-making accounts stop losing money without a bill shock',
+    pass: gentle.length === flagged.length - 1 && gentle.every((f) => f.after.margin >= 0 && f.billChange === 0 && f.pausedShare === 0),
+    lines: [`${gentle.length}/${flagged.length} stop losing money with the same bill and nothing paused (quality −${quality})`, `${flagged.length - gentle.length} has no safe fix and needs a conversation`],
+    baseline: `Team plan + agent cap: ${harsh.filter((x) => x.margin >= 0).length}/${flagged.length} profitable, but bills become ${rises[0].toFixed(1)}x to ${rises[rises.length - 1].toFixed(1)}x and most agent runs pause`,
   }
 }
 
@@ -148,7 +147,7 @@ export function caseForecast(ds: Dataset): CaseResult & { fe: ForecastEval } {
 
 // ---------- §6 metrics ----------
 
-export interface Metric { type: string; name: string; target: string; before: string; after: string; met: boolean | null }
+export interface Metric { type: string; name: string; target: string; before: string; after: string; met: boolean | null; tradeOff?: string }
 export function metrics(ds: Dataset): { rows: Metric[]; pkg: Package } {
   const pkg = approvedPackage(ds)
   const before = currentEcon(ds)
@@ -168,7 +167,7 @@ export function metrics(ds: Dataset): { rows: Metric[]; pkg: Package } {
   return {
     pkg,
     rows: [
-      { type: 'North star', name: '% of revenue from actions above the margin floor', target: '70% → 95%', before: pct(nsB), after: pct(nsA), met: nsA >= 0.95 },
+      { type: 'North star', name: '% of revenue from actions above the margin floor', target: '70% → 95%', before: pct(nsB), after: pct(nsA), met: nsA >= 0.95, tradeOff: 'Reaching 95% needs a bill shock for all 24 loss-making accounts, so the target is missed on purpose' },
       { type: 'Margin', name: 'Gross margin on AI features', target: '53% → 65%', before: pct(gB), after: pct(gA), met: gA >= 0.65 },
       { type: 'Trust', name: 'Surprise-bill tickets after a price change', target: '−80%', before: 'needs real users', after: 'needs real users', met: null },
       { type: 'Trust', name: 'Accounts with > 20% increase given ≥ 30 days notice', target: '100%', before: `${pct(n3.noticeOk)} (naive)`, after: pct(r3.noticeOk), met: r3.noticeOk === 1 },

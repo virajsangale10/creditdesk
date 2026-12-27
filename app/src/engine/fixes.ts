@@ -1,6 +1,8 @@
 // Ranked fixes for an account below its margin floor.
-// Rule: the floor is a constraint, customer impact is the objective. Fixes that restore the floor
-// rank first; within each group, the smallest customer impact wins.
+// Rule: stop the loss without shocking the customer. A fix is only recommended if the account stops
+// losing money AND the bill does not jump AND little of the service is paused. Reaching the full floor is
+// a bonus, not a reason to send someone a bill many times larger. If no fix qualifies, nothing is
+// recommended: a person should talk to the customer first.
 import { floorAt, planAt, valueAt, type Overrides } from '../config/config'
 import type { Account, Dataset, Plan } from '../domain/types'
 import { windowEcon, type AccountChange, type AccountEcon } from './margin'
@@ -24,6 +26,10 @@ export interface Fix {
   billChange: number // share, +7 = +700%
   /** The bill rises by more than the bill-shock line, so creating the change needs a named sign-off. */
   billShock: boolean
+  /** More of the customer's agent runs would be paused than the same line allows. */
+  serviceCut: boolean
+  /** 0 = reaches the floor gently, 1 = stops the loss gently, 2 = reaches the floor with a shock, 3 = the rest. */
+  tier: 0 | 1 | 2 | 3
   pausedShare: number // share of agent credits paused by a cap
   qualityDrop: number // quality points lost on rerouted work
   /** One number for customer impact: bill change + half the paused share + 2% per quality point. */
@@ -57,10 +63,17 @@ export function rankFixes(ds: Dataset, account: Account, base?: Overrides): Fix[
     const billChange = after.revenue / before.revenue - 1
     const agentCredits = before.byAction.agent_monitor.credits + before.byAction.agent_autodraft.credits
     const pausedShare = agentCredits > 0 ? after.cappedCredits / agentCredits : 0
+    const line = valueAt('policy:bill_shock', PROPOSAL_DATE)
+    const restoresFloor = after.margin >= floor, billShock = billChange > line, serviceCut = pausedShare > line
+    const gentle = !billShock && !serviceCut
+    const tier: Fix['tier'] = gentle && restoresFloor ? 0 : gentle && after.margin >= 0 ? 1 : restoresFloor ? 2 : 3
     return {
-      ...c, before, after, floor, restoresFloor: after.margin >= floor, marginGain: after.margin - before.margin,
-      billChange, billShock: billChange > valueAt('policy:bill_shock', PROPOSAL_DATE), pausedShare, customerImpact: Math.max(0, billChange) + pausedShare / 2 + c.qualityDrop * 0.02,
+      ...c, before, after, floor, restoresFloor, serviceCut, tier, marginGain: after.margin - before.margin,
+      billChange, billShock, pausedShare, customerImpact: Math.max(0, billChange) + pausedShare / 2 + c.qualityDrop * 0.02,
     }
   })
-  return fixes.sort((x, y) => Number(y.restoresFloor) - Number(x.restoresFloor) || x.customerImpact - y.customerImpact)
+  return fixes.sort((x, y) => x.tier - y.tier || x.customerImpact - y.customerImpact)
 }
+
+/** The fix the app is willing to recommend, or null when every option hurts the customer or keeps losing money. */
+export const recommendedFix = (fixes: Fix[]): Fix | null => (fixes[0] && fixes[0].tier <= 1 ? fixes[0] : null)

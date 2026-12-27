@@ -14,10 +14,10 @@ export const STEPS: Step[] = [
   { screen: 'rates', target: 'options', side: 'left', title: 'A price rise is not the only fix', text: 'You can raise the price, send short questions to a cheaper model, or do both. Each option shows its margin, quality and price change. The recommended one has the smallest price rise that still reaches the floor.', do: { label: 'Pick recommended', click: ['opt-rec'] } },
   { screen: 'rates', target: 'approve', side: 'bottom', title: 'A person approves', text: 'Approve stays locked until someone picks an option. The new rate starts on a future date, so nothing live changes today.', do: { label: 'Approve it', click: ['approve'] } },
   { screen: 'radar', target: 'subsidy', side: 'bottom', title: 'Who loses you money, and who pays for it', text: 'Red accounts cost more to serve than they pay. Green accounts have high margins and cover the loss.' },
-  { screen: 'radar', target: 'hero', side: 'top', title: 'The worst account, with ranked fixes', text: 'Fixes that reach the floor come first, then the smallest impact on the customer. A fix that would shock the customer is marked, and needs a named sign-off.' },
+  { screen: 'radar', target: 'hero', side: 'top', title: 'When no fix is safe', text: 'For most loss-making accounts, a cheaper model for agent drafts stops the loss with the same bill. Not here. Every option shocks this customer or keeps losing money, so nothing is suggested. The next step is a conversation.' },
   { screen: 'rollout', target: 'shock', side: 'bottom', title: 'Before it ships: who gets hurt?', text: 'This is a new Pro plan. The tile counts customers with a single bill jump of more than 20%.' },
   { screen: 'rollout', target: 'rollout-options', side: 'bottom', title: 'Same price, gentler rollout', text: 'Keep the old price for 3 months, then limit how much each bill can rise. Watch the bill-shock count above.', do: { label: 'Use 3 months + 15% cap', click: ['gf-3', 'cap-0.15'] } },
-  { screen: 'rollout', target: 'trust', side: 'top', title: 'Trust, as a number', text: 'It scores notice, share of customers shocked, size of the first rise, and how clear the message is. Below the threshold, someone must sign their name to ship.' },
+  { screen: 'rollout', target: 'trust', side: 'top', title: 'A made-up score for a real question', text: 'How well would customers take this? It scores notice, share of customers shocked, size of the first rise, and how clear the message is. I chose the weights, and no customer has tested them. Below the threshold, someone must sign their name to ship.' },
   { screen: 'rollout', target: 'ship', side: 'bottom', title: 'Ship it', text: 'In this demo, shipping records the decision. It does not change a billing tool or send any messages.', do: { label: 'Ship change', click: ['ship'] } },
   { screen: 'preview', target: 'popover', side: 'right', title: 'The customer sees the cost first', text: 'Before a costly action runs, the customer sees the credits, the price and what is left. If you approved the new research rate, it shows here.' },
   { screen: 'preview', target: 'forecast', side: 'left', title: 'No surprise at month end', text: 'A forecast, background agents counted separately, and budget alerts. That is the whole loop: spot it, fix it, roll it out gently, show the cost.' },
@@ -34,7 +34,10 @@ export function Tour() {
   const [pos, setPos] = useState({ left: 12, top: 12 })
   const tip = useRef<HTMLDivElement>(null)
   const next = useRef<HTMLSpanElement>(null)
+  const wait = useRef(0) // the short pause after a demo action; any other move cancels it
   const end = () => setTour(null)
+
+  useEffect(() => () => clearTimeout(wait.current), [tour])
 
   useEffect(() => { if (step && screen !== step.screen) go(step.screen) }, [tour]) // eslint-disable-line
 
@@ -91,7 +94,7 @@ export function Tour() {
   const forward = () => {
     if (pending) {
       for (const id of step.do!.click) if (usable(id)) find(id)!.click()
-      setTimeout(() => setTour(tour + 1), 900) // long enough to see the result
+      wait.current = window.setTimeout(() => setTour(tour + 1), 900) // long enough to see the result
     } else setTour(lastStep ? null : tour + 1)
   }
   return (

@@ -5,7 +5,7 @@ import { Bar, BarChart, Cell, Line, LineChart, ReferenceLine, ResponsiveContaine
 import { AS_OF, floorAt, valueAt } from '../config/config'
 import type { ActionId } from '../domain/types'
 import { csMessage, narrator } from '../ai/templates'
-import { rankFixes, type Fix } from '../engine/fixes'
+import { rankFixes, recommendedFix, type Fix } from '../engine/fixes'
 import { northStar, totals, type AccountEcon } from '../engine/margin'
 import { reviewAction } from '../engine/proposals'
 import { CURRENT, actionTrend, alerts, byFeature, byPlan, currentEcon, subsidyMap, type Slice } from '../engine/radar'
@@ -147,7 +147,7 @@ export default function MarginRadar() {
                     <MonoChip>margin {pct0(e.margin)}</MonoChip>
                     {isOpen ? <ChevronDown size={16} className="text-ink-3" /> : <ChevronRight size={16} className="text-ink-3" />}
                   </button>
-                  {isOpen && <Fixes e={e} base={approved} decided={decisions.find((d) => d.id === `acct:${e.account.id}`)?.what} onCreate={(f, signed) => approve({ id: `acct:${e.account.id}`, what: `${e.account.name}: ${f.label.toLowerCase()}`, who: signed ? `${APPROVER} (signed off on bill shock)` : APPROVER, accounts: { [e.account.id]: f.change }, snapshot: { margin: f.after.margin, bill: f.after.revenue } })} />}
+                  {isOpen && <Fixes e={e} base={approved} decided={decisions.find((d) => d.id === `acct:${e.account.id}`)?.what} onCreate={(f, signed) => approve({ id: `acct:${e.account.id}`, what: `${e.account.name}: ${f.label.toLowerCase()}`, who: signed ? `${APPROVER} (signed off on a sharp change)` : APPROVER, accounts: { [e.account.id]: f.change }, snapshot: { margin: f.after.margin, bill: f.after.revenue } })} />}
                 </div>
               )
             })}
@@ -159,7 +159,7 @@ export default function MarginRadar() {
             {actionAlerts.map((a) => (
               <div key={a.id} className="flex flex-wrap items-center gap-3 border-t border-line px-4 py-3 text-[13px] leading-[18px]">
                 {a.level === 'below' ? <AlertCircle size={16} className="shrink-0 text-red-600" /> : <AlertTriangle size={16} className="shrink-0 text-amber" />}
-                <span className="min-w-0 flex-1">{a.label} {a.level === 'below' ? 'below' : 'near'} the floor · {pct0(a.margin)}</span>
+                <span className="min-w-0 basis-[75%] sm:flex-1 sm:basis-0">{a.label} {a.level === 'below' ? 'below' : 'near'} the floor · {pct0(a.margin)}</span>
                 <MonoChip>action</MonoChip>
                 <OutlineButton onClick={() => openAction(a.id as ActionId)}>Open in Exchange rates</OutlineButton>
               </div>
@@ -193,44 +193,46 @@ function ChartTip({ s }: { s: Slice }) {
   )
 }
 
-/** Ranked fixes for one account: floor-restoring first, then least customer impact. */
+/** Fixes for one account: gentle ones that stop the loss first. Nothing is recommended if every option hurts. */
 function Fixes({ e, base, decided, onCreate }: { e: AccountEcon; base: Parameters<typeof rankFixes>[2]; decided?: string; onCreate: (f: Fix, signed: boolean) => void }) {
   const { ds } = useStore()
   const fixes = useMemo(() => rankFixes(ds, e.account, base), [ds, e.account, base])
   const [signed, setSigned] = useState(false)
+  const best = recommendedFix(fixes)
+  const harsh = (f: Fix) => f.billShock || f.serviceCut
   const chosen = decided ? fixes.find((f) => decided.endsWith(f.label.toLowerCase())) : undefined
   return (
     <div className="border-t border-line bg-white px-4 pt-3 pb-4">
       <div className="flex flex-wrap justify-between gap-2 pb-2 text-[11px] leading-[14px] font-semibold tracking-[0.3px] text-ink-2">
-        <span className="uppercase">Ranked fixes</span><span className="font-mono font-medium">Floor reached · Customer bill</span>
+        <span className="uppercase">Possible fixes</span><span className="hidden font-mono font-medium sm:inline">Way to the floor · Bill change</span>
       </div>
-      <p className="pb-3 text-[13px] leading-[18px] text-ink-2"><Figures text={narrator.account(e, fixes[0])} /></p>
+      <p className="pb-3 text-[13px] leading-[18px] text-ink-2"><Figures text={narrator.account(e, best ?? undefined)} /></p>
       <ol className="flex flex-col gap-2">
-        {fixes.map((f, i) => {
+        {fixes.map((f) => {
           const progress = Math.max(0, Math.min(1, (f.after.margin - f.before.margin) / (f.floor - f.before.margin)))
           return (
-            <li key={f.id} className={cn('flex flex-wrap items-center gap-3 rounded-lg border p-3', i === 0 ? 'border-brand' : 'border-line')}>
-              <div className="min-w-0 flex-1">
-                <p className="flex flex-wrap items-center gap-2 text-[13px] leading-[18px] font-semibold">{f.label}{i === 0 && <Pill tone="brand" dot={false}>Recommended</Pill>}{f.billShock && <Pill tone="red">Bill shock</Pill>}</p>
+            <li key={f.id} className={cn('flex flex-wrap items-center gap-3 rounded-lg border p-3', f === best ? 'border-brand' : 'border-line')}>
+              <div className="min-w-0 basis-full sm:flex-1 sm:basis-0">
+                <p className="flex flex-wrap items-center gap-2 text-[13px] leading-[18px] font-semibold">{f.label}{f === best && <Pill tone="brand" dot={false}>Suggested</Pill>}{f.billShock && <Pill tone="red">Bill shock</Pill>}{f.serviceCut && <Pill tone="red">Cuts service</Pill>}</p>
                 <p className="text-[12px] leading-4 text-ink-2">
                   margin <b className={f.restoresFloor ? 'text-brand' : 'text-red-800'}>{pct0(f.after.margin)}</b> · bill {usd(f.before.revenue)} → {usd(f.after.revenue)}
                   {f.pausedShare > 0 && ` · ${pct0(f.pausedShare)} of agent runs paused`}
                   {f.qualityDrop > 0 && ` · quality −${f.qualityDrop}`}
-                  {!f.restoresFloor && <b className="text-red-800"> · does not reach the floor</b>}
+                  {!f.restoresFloor && <b className={f.after.margin < 0 ? 'text-red-800' : 'text-ink'}>{f.after.margin < 0 ? ' · still loses money' : ` · stops the loss, still under the ${pct0(f.floor)} floor`}</b>}
                 </p>
               </div>
-              <MonoChip className={f.restoresFloor ? 'bg-ok-bg text-ok-ink' : 'bg-red-50 text-red-800'}>F {pct0(progress)}</MonoChip>
-              <MonoChip>C {f.billChange > 0 ? '+' : ''}{pct0(f.billChange)}</MonoChip>
+              <MonoChip className={f.restoresFloor ? 'bg-ok-bg text-ok-ink' : 'bg-red-50 text-red-800'}><span className="sm:hidden">way to floor&nbsp;</span>{pct0(progress)}</MonoChip>
+              <MonoChip><span className="sm:hidden">bill&nbsp;</span>{f.billChange > 0 ? '+' : ''}{pct0(f.billChange)}</MonoChip>
               {chosen === f ? <Pill tone="brand"><Check size={12} /> Change created</Pill>
-                : <OutlineButton disabled={!!decided || (f.billShock && !signed)} onClick={() => onCreate(f, f.billShock)} title={decided ? 'A change is already created for this account' : f.billShock && !signed ? 'Bill shock: sign off below first' : undefined}>Create change</OutlineButton>}
+                : <OutlineButton disabled={!!decided || (harsh(f) && !signed)} onClick={() => onCreate(f, harsh(f))} title={decided ? 'A change is already created for this account' : harsh(f) && !signed ? 'Sign off below first' : undefined}>Create change</OutlineButton>}
             </li>
           )
         })}
       </ol>
-      {!decided && fixes.some((f) => f.billShock) && (
+      {!decided && fixes.some(harsh) && (
         <label className="mt-3 flex items-start gap-2 rounded-md border border-red-200 bg-red-50 p-3 text-[13px] leading-[18px] text-red-800">
           <input type="checkbox" className="mt-0.5" checked={signed} onChange={(ev) => setSigned(ev.target.checked)} />
-          I, {APPROVER}, sign off on a fix that raises this bill by more than {pct0(valueAt('policy:bill_shock', AS_OF))}. Customer Success talks to the customer first.
+          I, {APPROVER}, sign off on a fix that raises this bill, or cuts this customer's agent runs, by more than {pct0(valueAt('policy:bill_shock', AS_OF))}. Someone talks to the customer first. The new bill shown assumes they stay, which a customer facing a much larger bill may not do.
         </label>
       )}
       {chosen && (

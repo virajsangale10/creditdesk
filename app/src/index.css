@@ -1,6 +1,6 @@
 @import "tailwindcss";
 
-/* Tokens shared with Upstream (DESIGN_AND_APPROACH.md §1) */
+/* Tokens shared with Upstream */
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
   --font-serif: "Instrument Serif", ui-serif, Georgia, serif;

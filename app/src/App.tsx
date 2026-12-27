@@ -19,8 +19,15 @@ const NAMES: Record<Screen, string> = {
 
 export default function App() {
   const { screen, run } = useStore()
-  return <><Screens key={run} screen={screen} /><Tour /></>
+  return <><Screens key={run} screen={screen} /><Footer /><Tour /></>
 }
+
+const Footer = () => (
+  <footer className="mx-auto flex max-w-[960px] flex-wrap items-center gap-x-6 gap-y-2 px-4 pb-10 text-[13px] leading-[18px] text-ink-2 sm:px-6">
+    <a href="https://virajsangale10.github.io/feedback/?p=creditdesk" target="_blank" rel="noreferrer" className="font-semibold text-brand hover:underline">Work on pricing or billing? Tell me what is wrong or missing</a>
+    <span>A portfolio project by Viraj Sangale, code written with Claude Code. Made-up data. No pricing team has tested it yet.</span>
+  </footer>
+)
 
 function Screens({ screen }: { screen: Screen }) {
   if (screen === 'welcome') return <><TopNav /><Welcome /></>

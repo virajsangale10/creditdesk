@@ -178,7 +178,7 @@ export default function ExchangeRates() {
               {review.options.length > 0 && !decided && <p className="text-[13px] leading-[19px] text-ink-2">{narrator.actionDrop(ds, selected, review).replace(/ Proposed:.*$/, '')}</p>}
               <div className="flex gap-2 rounded-md border border-line bg-subtle p-3 text-[13px] leading-[18px] text-ink-2">
                 <Info size={14} className="mt-0.5 shrink-0" />
-                <span>AI proposes; a human approves. Nothing changes until you click Approve. Takes effect <span className="font-mono text-[11px] text-ink">{fmtDate(PROPOSAL_DATE)}</span>.</span>
+                <span>The rules suggest; a person approves. Nothing changes until you click Approve. Takes effect <span className="font-mono text-[11px] text-ink">{fmtDate(PROPOSAL_DATE)}</span>.</span>
               </div>
               <div className="flex flex-col gap-2 border-t border-line pt-3">
                 <p className="text-[12px] leading-4 font-semibold tracking-[0.2px] text-ink-3">Recent activity</p>
@@ -236,7 +236,7 @@ function SubRows({ action, plan, routeDefault, routeShort }: { action: ActionId;
               </div>
             )
           })}
-          <p className="pt-1 text-[11px] leading-[14px] text-ink-3">At the current rate, average query size. Quality: offline eval score (illustrative).</p>
+          <p className="pt-1 text-[11px] leading-[14px] text-ink-3">At the current rate, average query size. Quality scores are made up for this demo. No model was tested.</p>
         </div>
       </td>
     </tr>

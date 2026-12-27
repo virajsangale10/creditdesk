@@ -18,7 +18,7 @@ export const rateProposer: RateProposer = {
 }
 
 export const fixRanker: FixRanker = {
-  // Rules version: keep the engine order (floor first, then least customer impact).
+  // Rules version: keep the engine order (gentle fixes that stop the loss first).
   rank: (fixes) => fixes,
 }
 
@@ -107,7 +107,9 @@ export const narrator: Narrator = {
     return `${a.label} margin fell from ${pct0(before)} to ${pct0(now)} because ${why}.${fix}`
   },
   account(e, top) {
-    const fix = top ? ` Best fix: ${top.label.toLowerCase()} (${pct0(top.after.margin)} margin, bill ${usd(e.revenue)} → ${usd(top.after.revenue)}).` : ''
+    const fix = top
+      ? ` Suggested: ${top.label.toLowerCase()}. Margin goes to ${pct0(top.after.margin)} and the bill stays at ${usd(top.after.revenue)}.`
+      : ` No fix is safe to suggest: each one either keeps losing money or changes the bill or the service sharply. Talk to this customer first. If they leave, you lose ${usd(e.revenue)} of revenue and ${usd(e.cost)} of cost a month.`
     return `${e.account.name} pays ${usd(e.revenue)} a month on ${e.plan[0].toUpperCase() + e.plan.slice(1)} but used ${usd(e.cost)} of inference; agent actions are ${pct0(e.agentShare)} of that cost.${fix}`
   },
   rollout(impact, r, trust) {
@@ -133,6 +135,10 @@ export function proposalHeadline(o: import('../engine/proposals').RateOption, ac
 /** Customer Success message for an account fix (drafted, reviewed by a human, never sent automatically). */
 export function csMessage(e: import('../engine/margin').AccountEcon, fix: import('../engine/fixes').Fix): string {
   const cap = fix.change.agentCap ? ` Background agents will pause after ${fix.change.agentCap.toLocaleString('en-US')} credits a month, and you can raise that cap any time.` : ''
+  if (!fix.change.plan && !fix.change.customPlan) {
+    const what = fix.id === 'cap_agents' ? `background agents will pause after ${fix.change.agentCap!.toLocaleString('en-US')} credits a month, and you can ask us to raise that` : 'automatic drafts will run on a lighter AI model. In our made-up scores, quality goes from 92 to 86 out of 100'
+    return `Hi, a change to your ${e.plan[0].toUpperCase() + e.plan.slice(1)} plan from ${fmtDate('2026-12-01')}: ${what}. Your bill stays at ${usd(fix.after.revenue)} a month. If this affects your work, reply and we will look at it with you.`
+  }
   const plan = fix.change.plan ? `the ${fix.change.plan[0].toUpperCase() + fix.change.plan.slice(1)} plan${fix.change.seats ? ` (${fix.change.seats} seats)` : ''}` : 'a plan with included credits and overage'
   return `Hi, your team runs far more Draftly work than the ${e.plan[0].toUpperCase() + e.plan.slice(1)} plan was built for: about ${Math.round(e.credits).toLocaleString('en-US')} credits last month. From ${fmtDate('2026-12-01')} we'd like to move you to ${plan}. At your current usage that is about ${usd(fix.after.revenue)} a month instead of ${usd(e.revenue)}.${cap} 1 credit ≈ 1 short answer. Can we book 20 minutes to walk through it?`
 }

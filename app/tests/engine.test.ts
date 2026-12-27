@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { AS_OF } from '../src/config/config'
 import { calibrate } from '../src/data/calibration'
 import { DEMO_ACCOUNT, HERO_ACCOUNT, draftly, generateDraftly } from '../src/data/generate'
-import { rankFixes } from '../src/engine/fixes'
+import { rankFixes, recommendedFix } from '../src/engine/fixes'
 import { budgetLevel, cycleOf, dailyCredits, forecastCycle, naiveForecast, quote, type DailyCredits } from '../src/engine/forecast'
 import { addDays, totals } from '../src/engine/margin'
 import { PROPOSAL_DATE, recommend, reviewAction } from '../src/engine/proposals'
@@ -85,14 +85,29 @@ describe('fix ranking (PRD flow 2)', () => {
     expect(e.cost).toBeLessThan(1500)
     expect(e.agentShare).toBeCloseTo(0.7, 1)
   })
-  it('ranks floor-restoring fixes first, then by customer impact: Team + agent cap wins', () => {
+  it('#117: every fix shocks the customer or keeps losing money, so none is recommended', () => {
     const fx = rankFixes(ds, hero)
-    expect(fx[0].id).toBe('team_cap')
-    expect(fx[0].billShock).toBe(true) // +819%: needs a named sign-off
-    expect(fx.find((f) => f.id === 'cap_agents')!.billShock).toBe(false)
-    const firstMiss = fx.findIndex((f) => !f.restoresFloor)
-    expect(fx.slice(firstMiss).every((f) => !f.restoresFloor)).toBe(true)
-    for (let i = 1; i < firstMiss; i++) expect(fx[i].customerImpact).toBeGreaterThanOrEqual(fx[i - 1].customerImpact)
+    expect(recommendedFix(fx)).toBeNull()
+    expect(fx.find((f) => f.id === 'team_cap')!.billShock).toBe(true)
+    expect(fx.find((f) => f.id === 'cap_agents')!.serviceCut).toBe(true)
+    expect(fx.find((f) => f.id === 'route_agents')!.after.margin).toBeLessThan(0)
+  })
+  it('the other 23 loss-making accounts stop losing money with the same bill and nothing paused', () => {
+    const losing = currentEcon(ds).filter((e) => e.margin < 0 && e.account.id !== HERO_ACCOUNT)
+    expect(losing).toHaveLength(23)
+    for (const e of losing) {
+      const f = recommendedFix(rankFixes(ds, e.account))!
+      expect(f.id).toBe('route_agents')
+      expect(f.after.margin).toBeGreaterThan(0)
+      expect(f.after.revenue).toBe(f.before.revenue)
+      expect(f.pausedShare).toBe(0)
+    }
+  })
+  it('a fix with a bill shock or a service cut is never recommended', () => {
+    for (const e of currentEcon(ds).filter((x) => x.margin < 0)) {
+      const f = recommendedFix(rankFixes(ds, e.account))
+      if (f) expect([f.billShock, f.serviceCut]).toEqual([false, false])
+    }
   })
 })
 

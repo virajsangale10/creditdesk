@@ -107,10 +107,10 @@ footer{padding:28px 0 48px;font-size:14px;color:var(--ink3)}
 <body>
 
 <header class="wrap">
-  <h1>Repricing AI credits without surprising a single customer</h1>
-  <p class="lede">CreditDesk is a product I designed and built end to end: a decision layer that sits above billing and tells an AI SaaS team what each action should cost in credits, who a price change hurts, and how to roll it out. In the hardest test, a staged rollout kept the same plan margin as a blunt price rise and took bill-shocked accounts from 22 to 0.</p>
+  <h1>Raising AI credit prices with fewer bill shocks</h1>
+  <p class="lede">CreditDesk is a demo I designed for teams that sell AI credits. It shows what each action costs, who a price change hurts, and gentler ways to roll it out. On made-up data, a staged rollout took sudden bill jumps over 20% from 22 accounts to 0. The same accounts still end 38–48% higher, in smaller steps. No pricing team has tested it yet.</p>
   <div class="meta">
-    <span class="chip">Viraj Sangale · PM, design, build</span>
+    <span class="chip">Viraj Sangale · product and design, code written with Claude Code</span>
     <span class="chip">Nov 2026</span>
     <span class="chip">React · TypeScript · Vitest</span>
     <a class="chip" href="https://github.com/virajsangale10/creditdesk">GitHub repo</a>
@@ -121,11 +121,11 @@ footer{padding:28px 0 48px;font-size:14px;color:var(--ink3)}
 <div class="wrap" style="padding-bottom:clamp(28px,4vw,48px)">
   <div class="card cmp" aria-label="Ship as is versus staged rollout">
     <div class="cmp-head">
-      <h2>Same margin, no bill shock</h2>
+      <h2>Same final price, no sudden jump</h2>
       <div class="key"><span><i style="background:var(--grey)"></i>Ship the new Pro plan as is</span><span><i style="background:var(--teal)"></i>Staged: 3 months grandfathered, 15% cap per bill</span></div>
     </div>
     <div id="rows"></div>
-    <div class="cost"><span class="fig-n">$5,200</span><span>of revenue given up over 12 months in exchange for zero bill shock. Same 300 synthetic accounts in both runs.</span></div>
+    <div class="cost"><span class="fig-n">$5,200</span><span>of revenue given up over 12 months in exchange for no single jump over 20%. Same 300 made-up accounts in both runs.</span></div>
   </div>
 </div>
 
@@ -143,7 +143,7 @@ footer{padding:28px 0 48px;font-size:14px;color:var(--ink3)}
     <li><span class="fig-n">$35,000</span><span>of inference run by one user on a $200 a month plan (Analytics India Magazine)</span></li>
     <li><span class="fig-n">2025</span><span>Cursor's pricing change: users expecting 500 requests got $20 of credits, and agent mode drained them in the background. The maths wasn't the failure; predictability and communication were (TechCrunch, The New Stack)</span></li>
   </ul>
-  <p class="note" style="margin-top:14px">Desk research, used in place of user interviews.</p>
+  <p class="note" style="margin-top:14px">Desk research only. I have not spoken to a pricing team yet.</p>
 </section>
 
 <section id="why">
@@ -165,25 +165,25 @@ footer{padding:28px 0 48px;font-size:14px;color:var(--ink3)}
 
 <section id="built">
   <h2>What I built: four screens and one rule</h2>
-  <p>The rule: the engine decides, a person approves, and AI only explains. Every number on screen is computed from data. AI never changes a live price, never sends a message and never hides a cost.</p>
+  <p>The rule: fixed rules suggest, and a person approves. There is no AI in the app. The explanations and customer messages are templates.</p>
   <div class="flow" aria-label="How a change moves through CreditDesk">
     <div class="st"><b>Usage events</b>272k daily rows, 300 accounts, 6 months</div>
     <div class="st"><b>Engine</b>cost, margin, options, bill paths, forecast</div>
     <div class="st h"><b>A person approves</b>Approve stays disabled until an option is picked</div>
-    <div class="st"><b>Narrator</b>explains the change and drafts customer comms</div>
+    <div class="st"><b>Templates</b>explain the change and draft customer messages</div>
     <div class="st"><b>Billing tool</b>Stripe or Orb still meters and invoices</div>
   </div>
   <div class="pillars">
     <div class="card"><h3>Exchange rates</h3><p>Action × model → credits, cost per call and margin, with a margin floor per plan. Rows below the floor turn red, and Propose rates shows price rise vs cheaper-model routing, each with a quality score.</p></div>
-    <div class="card"><h3>Margin radar</h3><p>Margin by account, action, model and plan, plus a subsidy map: 8% of accounts use 61% of inference while 34% subsidise them. Alerts come with ranked fixes.</p></div>
+    <div class="card"><h3>Margin radar</h3><p>Margin by account, action, model and plan, plus a subsidy map: 8% of accounts use 61% of inference while 34% subsidise them. Alerts come with possible fixes. If every fix hurts the customer, it says so.</p></div>
     <div class="card"><h3>Rollout desk</h3><p>Who pays more, the bill-shock list, rollout options (grandfather, phase in, cap per bill), drafted comms per segment and a trust score. Shipping below the threshold needs a named sign-off.</p></div>
     <div class="card"><h3>Customer preview</h3><p>The widget an end user sees before a costly click: "~16 credits (≈ ₹55) · 847 left", a month-end forecast, and budget caps with alerts at 50, 80 and 100%.</p></div>
   </div>
-  <p style="margin-top:18px">The data is a fictional AI writing assistant called Draftly, generated from a fixed seed so every run is identical, and tuned to public figures: blended margin 52.4% against a 53% target, loss-making accounts 8.0% against 8%. Tests check that tuning.</p>
+  <p style="margin-top:18px">The data is a fictional AI writing assistant called Draftly, generated from a fixed seed so every run is identical, and tuned to targets I set. The 53% margin comes from published articles. The rest, such as 8% of accounts causing 61% of cost, are my own choices to make a clear example.</p>
 </section>
 
 <section id="decisions">
-  <h2>Three hard calls</h2>
+  <h2>Four hard calls</h2>
   <div class="dec">
     <div class="card">
       <h3>1. Don't take the obvious price rise</h3>
@@ -196,44 +196,49 @@ footer{padding:28px 0 48px;font-size:14px;color:var(--ink3)}
       <p>My own PRD had claimed 16 credits alone would restore the floor. When I built the engine, the maths said 18. I kept the engine's answer and changed the story instead of hard-coding the number I wanted.</p>
     </div>
     <div class="card">
-      <h3>2. Define bill shock precisely, then gate on it</h3>
+      <h3>2. I was wrong about the 24 loss-making accounts</h3>
+      <p>My first version treated the margin floor as a rule that could not bend. So for all 24 it recommended a bill 2.5 to 9 times larger, and assumed nobody would leave. When I reviewed it, I found a gentler option for 23 of them: run automatic drafts on a cheaper model. The loss stops, the bill stays the same and nothing is paused. The made-up quality score drops from 92 to 86.</p>
+      <p>For the last account, every option hurts. The app now suggests nothing and tells you to talk to the customer. The cost of this choice: 84% of revenue is above the floor, not the 95% I had aimed for.</p>
+    </div>
+    <div class="card">
+      <h3>3. Define bill shock precisely, then gate on it</h3>
       <p>Bill shock means one bill jumping more than 20% over the last. Exactly 20% doesn't count, and a test checks that boundary. Notice is measured to the first higher bill, so grandfathering earns notice days. The trust score adds notice, share shocked, size of the first increase and copy clarity. Its weights are my judgement, and the page labels them as internal.</p>
     </div>
     <div class="card">
-      <h3>3. Show the cost, but not on every click</h3>
+      <h3>4. Show the cost, but not on every click</h3>
       <p>Showing a price can make people use a product less. Actions under 5 credits get no popover, and usage per active account is a guardrail metric that must not drop. Background agent actions are shown separately so nothing drains credits silently.</p>
     </div>
   </div>
 </section>
 
 <section id="results">
-  <h2>Each choice beat a naive baseline on the same data</h2>
+  <h2>Compared with a blunt option, on the same made-up data</h2>
   <div class="tbl"><table class="stack">
     <thead><tr><th>Case</th><th>CreditDesk</th><th>Naive baseline</th></tr></thead>
     <tbody>
-      <tr><td data-l="Case">Heavy agent users made profitable</td><td data-l="CreditDesk"><strong>24 of 24</strong> loss-making accounts profitable</td><td data-l="Baseline">Flat +30% on Max: 7 of 24</td></tr>
+      <tr><td data-l="Case">Loss-making accounts</td><td data-l="CreditDesk"><strong>23 of 24</strong> stop losing money, same bill</td><td data-l="Baseline">Bigger plan + cap: 24 of 24, but bills become 2.5 to 9 times larger</td></tr>
       <tr><td data-l="Case">Routing instead of a price rise</td><td data-l="CreditDesk">Auto-draft margin 57% → <strong>89%</strong>, same 8 credits, quality 92 → 86</td><td data-l="Baseline">8 → 10 credits (+25%)</td></tr>
       <tr><td data-l="Case">New Pro plan rollout</td><td data-l="CreditDesk"><strong>0</strong> bill-shocked, 100% given 30+ days notice, trust 88</td><td data-l="Baseline">22 bill-shocked, 0% notice, trust 6 (generic copy)</td></tr>
       <tr><td data-l="Case">Month-end forecast error</td><td data-l="CreditDesk"><strong>2.0%</strong> WAPE on held-out days</td><td data-l="Baseline">Straight-line run rate: 3.5%</td></tr>
     </tbody>
   </table></div>
-  <p>Before and after the approved package, the share of revenue from actions above the margin floor went from 72% to 97% against a 95% target. Changes shipped without a preview and sign-off went from 4 attempts to 0. 64 tests cover the money maths, the tuning targets and every eval case.</p>
+  <p>Before and after the approved package, the share of revenue from actions above the margin floor went from 72% to 84%. That misses my 95% target on purpose: reaching it needs a bill shock for all 24 loss-making accounts. 66 tests cover the money maths, the tuning and each case.</p>
 </section>
 
 <section id="limits">
   <h2>What the numbers can't prove</h2>
   <div class="caveat"><p>The data was built to contain this story, so the evals show the engine reproduces it and that each design choice beats a naive option. They don't show real customers behave this way.</p></div>
-  <p>Usage is held constant, so nobody churns when an account's bill rises. That is why gross margin after the fixes reaches 82%, far past the 65% target; I'd treat that figure as an upper bound. The 2% forecast error comes from smooth synthetic usage. Two metrics, surprise-bill tickets and usage after the cost preview ships, need real users and are marked that way in the repo.</p>
+  <p>Usage is held constant, so nobody churns when an account's bill rises. So the 73% gross margin after the fixes is a best case, not a forecast. The 2% forecast error comes from smooth synthetic usage. Two metrics, surprise-bill tickets and usage after the cost preview ships, need real users and are marked that way in the repo.</p>
   <p>If I started again, I'd talk to three pricing or RevOps people before writing the PRD, not after building the engine. Desk research found the problem; it couldn't tell me how teams decide today.</p>
 </section>
 
 <section id="next">
   <h2>What I'd do next</h2>
   <ol class="next">
-    <li>Put CreditDesk in front of PMs and RevOps leads at AI SaaS companies and record where the rollout desk matches or misses how they actually reprice.</li>
+    <li>Show this to 5 people who set prices at AI companies. Ask about their last price change before showing the demo.</li>
     <li>Let usage and churn respond to a bill change, so the "after" numbers stop assuming nobody leaves.</li>
     <li>Export an approved change to Stripe or Orb as plan and price objects, and read real metered usage back.</li>
-    <li>Put a model behind each AI step, with the engine checking every output against its own options.</li>
+    <li>Test real model quality for agent drafts. The 23 fixes depend on that made-up score being about right.</li>
   </ol>
 </section>
 
